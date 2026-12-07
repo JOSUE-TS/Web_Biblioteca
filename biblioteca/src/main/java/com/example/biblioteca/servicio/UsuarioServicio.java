@@ -26,10 +26,10 @@ public class UsuarioServicio {
         this.reservas = reservas;
     }
 
-    public List<Usuario> listar() { return usuarios.findAll(); }
+    public List<Usuario> listar() { return usuarios.findAllByActivoTrueOrderByIdAsc(); }
 
     public Usuario obtener(Long id) {
-        return usuarios.findById(id).orElseThrow(() ->
+        return usuarios.findByIdAndActivoTrue(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
     }
 
@@ -54,33 +54,40 @@ public class UsuarioServicio {
         return codigo;
     }
 
-    public Usuario actualizar(Long id, Usuario dato) {
+    public Usuario actualizar(Long id, String nombre, String apellido, String email,
+                              Usuario.Rol rol, String clave) {
         Usuario actual = obtener(id);
-        actual.setNombre(dato.getNombre());
-        actual.setApellido(dato.getApellido());
-        actual.setCodigo(dato.getCodigo());
-        actual.setEmail(dato.getEmail());
-        if (dato.getRol() != null) actual.setRol(dato.getRol());
-        if (dato.getClave() != null && !dato.getClave().isBlank()) {
-            actual.setClave(claves.encode(dato.getClave()));
+        usuarios.findByEmail(email.trim()).ifPresent(existente -> {
+            if (!existente.getId().equals(id)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese correo ya está registrado");
+            }
+        });
+        if (clave != null && !clave.isBlank() && clave.length() < 8) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La clave debe tener al menos 8 caracteres");
         }
+        actual.setNombre(nombre.trim());
+        actual.setApellido(apellido.trim());
+        actual.setEmail(email.trim());
+        if (rol != null) actual.setRol(rol);
+        if (clave != null && !clave.isBlank()) actual.setClave(claves.encode(clave));
         return usuarios.save(actual);
     }
 
-    public void eliminar(Long id) {
+    public void eliminar(Long id, String emailSolicitante) {
         Usuario usuario = obtener(id);
-        if (usuario.getRol() == Usuario.Rol.ADMIN) {
+        if (usuario.getEmail().equalsIgnoreCase(emailSolicitante)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "No se puede eliminar a un administrador");
+                    "No puedes desactivar tu propia cuenta");
         }
         if (prestamos.existsByUsuario_IdAndFechaDevolucionIsNull(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "No se puede eliminar al usuario porque tiene préstamos pendientes de devolución");
         }
-        if (prestamos.existsByUsuario_Id(id) || reservas.existsByUsuario_Id(id)) {
+        if (reservas.existsByUsuario_IdAndEstado(id, com.example.biblioteca.modelo.Reserva.Estado.PENDIENTE)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "No se puede eliminar al usuario porque conserva préstamos o reservas asociados");
+                    "No se puede desactivar al usuario porque tiene reservas pendientes");
         }
-        usuarios.delete(usuario);
+        usuario.setActivo(false);
+        usuarios.save(usuario);
     }
 }

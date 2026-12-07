@@ -51,38 +51,54 @@
         <div class="nav-label">MI ACTIVIDAD</div>
         <nav aria-label="Mi actividad">
           <a routerLink="/mis-reservas" routerLinkActive="active"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h12v14H4zM7 7h6M7 10h6M7 13h3" /></svg>Mis reservas</a>
+          <a routerLink="/mis-multas" routerLinkActive="active"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12v12H4zM7 8h6M7 11h6M7 14h3" /></svg>Mis multas</a>
           <a routerLink="/mis-prestamos" routerLinkActive="active">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12v10H4zM7 8h6M7 11h4" /></svg>
             Mis préstamos
           </a>
         </nav>
       }
-      <div class="sidebar-bottom">
-        <span class="avatar">{{ auth.email()?.slice(0, 1)?.toUpperCase() }}</span>
-        <div class="profile">
-          <strong>{{ auth.email() }}</strong><small>{{ auth.rol() }}</small>
-        </div>
-        <button
-          class="icon-button"
-          aria-label="Cerrar sesión"
-          title="Cerrar sesión"
-          (click)="salir()"
-        >
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M8 4H4v12h4M11 6l4 4-4 4M7 10h8" />
-          </svg>
-        </button>
-      </div>
     </aside>
     <main class="workspace">
       <header class="topbar">
         <span
           >Biblioteca <i>/</i> <b>{{ breadcrumb }}</b></span
-        ><span class="today">{{ cabecera }}</span>
+        >
+        <div class="topbar-account">
+          <span class="avatar account-avatar">{{ auth.nombre()?.slice(0, 1)?.toLocaleUpperCase() || 'U' }}</span>
+          <span class="account-copy"><small>Bienvenido,</small><strong>{{ auth.nombreCompleto() }}</strong></span>
+          <button class="icon-button account-logout" aria-label="Cerrar sesión" title="Cerrar sesión" (click)="salir()">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 4H4v12h4M11 6l4 4-4 4M7 10h8" /></svg>
+          </button>
+        </div>
       </header>
       <router-outlet />
     </main>
   </div>
 } @else {
   <router-outlet />
+}
+@if (confirmacion.dialogo(); as dialogo) {
+  <div class="confirm-backdrop">
+    <section class="confirm-dialog" role="alertdialog" aria-modal="true"
+      aria-labelledby="confirm-title" aria-describedby="confirm-message"
+      (keydown)="manejarTecladoDialogo($event)">
+      <span class="confirm-mark" [class.is-success]="dialogo.tipo === 'exito'" aria-hidden="true">
+        @if (dialogo.tipo === 'exito') {
+          <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><path d="m14 24 7 7 14-15"/></svg>
+        } @else {
+          <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20"/><path d="M24 13v14m0 7h.02"/></svg>
+        }
+      </span>
+      <h2 id="confirm-title">{{ dialogo.titulo }}</h2>
+      <p id="confirm-message">{{ dialogo.mensaje }}</p>
+      <div class="confirm-actions">
+        @if (dialogo.tipo === 'confirmacion') {
+          <button class="confirm-cancel" type="button" (click)="confirmacion.resolverDialogo(false)">Cancelar</button>
+        }
+        <button class="confirm-accept" type="button" data-confirm-action
+          (click)="confirmacion.resolverDialogo(true)">{{ dialogo.accion }}</button>
+      </div>
+    </section>
+  </div>
 }

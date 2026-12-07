@@ -28,6 +28,9 @@ public class MultaServicio {
     }
 
     public List<Multa> listar() { return multas.findAll(); }
+    public List<Multa> listarDeUsuario(Long usuarioId) {
+        return multas.findByPrestamo_Usuario_IdOrderByFechaEmisionDesc(usuarioId);
+    }
 
     public Multa obtener(Long id) {
         return multas.findById(id).orElseThrow(() ->

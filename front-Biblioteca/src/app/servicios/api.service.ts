@@ -52,6 +52,9 @@ export class ApiService {
   crearUsuario(usuario: Pick<Usuario, 'nombre' | 'apellido' | 'email' | 'rol'> & {clave: string}) {
     return this.http.post<Usuario>(`${this.base}/usuarios`, usuario);
   }
+  actualizarUsuario(id: number, usuario: Pick<Usuario, 'nombre' | 'apellido' | 'email' | 'rol'> & {clave?: string}) {
+    return this.http.put<Usuario>(`${this.base}/usuarios/${id}`, usuario);
+  }
   borrarUsuario(id: number) {
     return this.http.delete<void>(`${this.base}/usuarios/${id}`);
   }
@@ -63,15 +66,17 @@ export class ApiService {
   }) {
     return this.http.post<Prestamo>(`${this.base}/prestamos`, data);
   }
-  devolver(id: number) {
-    return this.http.put<Prestamo>(`${this.base}/prestamos/${id}/devolver`, {});
+  devolver(id: number, datos: {fechaDevolucion: string; horaDevolucion: string; incidenciaDevolucion?: string}) {
+    return this.http.put<Prestamo>(`${this.base}/prestamos/${id}/devolver`, datos);
   }
   multas() { return this.http.get<Multa[]>(`${this.base}/multas-pagos`); }
+  misMultas() { return this.http.get<Multa[]>(`${this.base}/multas-pagos/mias`); }
   pagarMulta(id: number) { return this.http.put<Multa>(`${this.base}/multas-pagos/${id}/pagar`, {}); }
   reservas() { return this.http.get<Reserva[]>(`${this.base}/reservas`); }
   misReservas() { return this.http.get<Reserva[]>(`${this.base}/reservas/mias`); }
   solicitarReserva(libroId: number, fechaPrestamo: string) { return this.http.post<Reserva>(`${this.base}/reservas/solicitar`, {libroId, fechaPrestamo}); }
   cambiarEstadoReserva(id: number, estado: Reserva['estado']) { return this.http.put<Reserva>(`${this.base}/reservas/${id}/estado`, {estado}); }
+  cancelarMiReserva(id: number) { return this.http.put<Reserva>(`${this.base}/reservas/${id}/cancelar`, {}); }
   resumenBiblioteca() { return this.http.get<ResumenBiblioteca>(`${this.base}/admin/reportes/resumen`); }
   actividadPrestamos() { return this.http.get<PrestamoActividad[]>(`${this.base}/admin/reportes/prestamos`); }
   autores() { return this.http.get<{nombre: string; libros: number}[]>(`${this.base}/admin/catalogo/autores`); }

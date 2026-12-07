@@ -2,6 +2,7 @@ import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../../servicios/api.service';
 import { Prestamo } from '../../../modelos/modelos';
+import { PaginacionComponent } from '../../paginacion/paginacion.component';
 
 @Component({
   selector: 'app-mis-prestamos',
@@ -30,7 +31,7 @@ import { Prestamo } from '../../../modelos/modelos';
         </div>
       } @else {
         <div class="loans">
-          @for (p of prestamos; track p.id) {
+          @for (p of prestamosPagina; track p.id) {
             <article>
               <div class="book">
                 <span class="state" [class.returned]="p.fechaDevolucion">{{
@@ -61,6 +62,8 @@ import { Prestamo } from '../../../modelos/modelos';
             </article>
           }
         </div>
+        <app-paginacion [total]="prestamos.length" [pagina]="paginaSegura" [tamano]="tamanoPagina"
+          (paginaChange)="paginaActual = $event" (tamanoChange)="cambiarTamanoPagina($event)"></app-paginacion>
       }
     </section>
   `,
@@ -193,14 +196,19 @@ import { Prestamo } from '../../../modelos/modelos';
       }
     `,
   ],
-  imports: [RouterLink],
+  imports: [RouterLink, PaginacionComponent],
 })
 export class MisPrestamosComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly cdr = inject(ChangeDetectorRef);
   prestamos: Prestamo[] = [];
+  paginaActual = 1;
+  tamanoPagina = 10;
   cargando = true;
   error = '';
+  get paginaSegura(): number { return Math.min(this.paginaActual, Math.max(1, Math.ceil(this.prestamos.length / this.tamanoPagina))); }
+  get prestamosPagina(): Prestamo[] { return this.prestamos.slice((this.paginaSegura - 1) * this.tamanoPagina, this.paginaSegura * this.tamanoPagina); }
+  cambiarTamanoPagina(tamano: number): void { this.tamanoPagina = tamano; this.paginaActual = 1; }
   ngOnInit(): void {
     this.api.misPrestamos().subscribe({
       next: (data) => {

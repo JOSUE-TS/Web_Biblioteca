@@ -1,11 +1,13 @@
 import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
+import { PaginacionComponent } from '../../paginacion/paginacion.component';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ApiService } from '../../../servicios/api.service';
 import { Libro, Prestamo, Usuario } from '../../../modelos/modelos';
+import { ConfirmacionService } from '../../../servicios/confirmacion.service';
 
 @Component({
   selector: 'app-gestion-prestamos',
-  imports: [ReactiveFormsModule, FormsModule],
+  imports: [ReactiveFormsModule, FormsModule, PaginacionComponent],
   templateUrl: './gestion-prestamos.component.html',
   styleUrl: './gestion-prestamos.component.scss',
 })
@@ -19,6 +21,7 @@ export class GestionPrestamosComponent implements OnInit {
     { valor: '11', nombre: 'Noviembre' }, { valor: '12', nombre: 'Diciembre' },
   ];
   private api = inject(ApiService);
+  private readonly confirmacion = inject(ConfirmacionService);
   private fb = inject(FormBuilder);
   private readonly cdr = inject(ChangeDetectorRef);
   prestamos: Prestamo[] = [];
@@ -29,15 +32,26 @@ export class GestionPrestamosComponent implements OnInit {
   filtroMes = '';
   filtroAnio = '';
   filtroEstado = '';
+  paginaActual = 1;
+  tamanoPagina = 10;
   cargando = true;
   error = '';
   ok = '';
   modal = false;
+  devolucionModal = false;
+  prestamoParaDevolver: Prestamo | null = null;
+  huboIncidencia = false;
+  errorDevolucion = '';
   form = this.fb.nonNullable.group({
     libroId: ['', [Validators.required]],
     usuarioId: ['', [Validators.required]],
     fechaPrestamo: [this.fechaActual(), [Validators.required]],
     observacion: [''],
+  });
+  devolucionForm = this.fb.nonNullable.group({
+    fechaDevolucion: [this.fechaActual(), [Validators.required]],
+    horaDevolucion: [this.horaActual(), [Validators.required]],
+    incidenciaDevolucion: ['', [Validators.maxLength(500)]],
   });
   readonly hoy = (() => {
     const d = new Date();
@@ -55,10 +69,16 @@ export class GestionPrestamosComponent implements OnInit {
     if (!year || !month || !day) return '';
     return new Date(Date.UTC(year, month - 1, day + 15)).toISOString().slice(0, 10);
   }
+  get horaMaximaDevolucion(): string { return this.devolucionForm.controls.fechaDevolucion.value === this.hoy ? this.horaActual() : '23:59'; }
   private fechaActual(): string {
     const d = new Date();
     d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
     return d.toISOString().slice(0, 10);
+  }
+  private horaActual(): string {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(11, 16);
   }
   ngOnInit(): void {
     this.cargar();
@@ -112,6 +132,9 @@ export class GestionPrestamosComponent implements OnInit {
         && (!this.filtroEstado || estado === this.filtroEstado);
     });
   }
+  get paginaSegura(): number { return Math.min(this.paginaActual, Math.max(1, Math.ceil(this.prestamosFiltrados.length / this.tamanoPagina))); }
+  get prestamosPagina(): Prestamo[] { return this.prestamosFiltrados.slice((this.paginaSegura - 1) * this.tamanoPagina, this.paginaSegura * this.tamanoPagina); }
+  cambiarTamanoPagina(tamano: number): void { this.tamanoPagina = tamano; this.paginaActual = 1; }
   estadoPrestamo(p: Prestamo): 'ACTIVO' | 'VENCIDO' | 'DEVUELTO' {
     if (p.fechaDevolucion) return 'DEVUELTO';
     return p.fechaEstimada < this.hoy ? 'VENCIDO' : 'ACTIVO';
@@ -124,13 +147,13 @@ export class GestionPrestamosComponent implements OnInit {
     const q = this.filtroUsuario.trim().toLocaleLowerCase();
     return this.usuarios.filter((u) => `${u.nombre} ${u.apellido} ${u.codigo} ${u.email}`.toLocaleLowerCase().includes(q));
   }
-  registrar(): void {
+  async registrar(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
     const v = this.form.getRawValue();
-    if (!window.confirm(`¿Confirmas prestar el libro el ${v.fechaPrestamo}? La devolución quedará para el ${this.fechaEstimadaAutomatica} (15 días después).`)) return;
+    if (!await this.confirmacion.confirmar(`¿Confirmas prestar el libro el ${v.fechaPrestamo}? La devolución quedará para el ${this.fechaEstimadaAutomatica} (15 días después).`, 'Registrar préstamo', 'Sí, prestar')) return;
     this.api
       .crearPrestamo({
         libroId: Number(v.libroId),
@@ -153,16 +176,57 @@ export class GestionPrestamosComponent implements OnInit {
         },
       });
   }
-  devolver(p: Prestamo): void {
-    if (!confirm(`¿Registrar la devolución de “${p.libro.titulo}”?`)) return;
-    this.api.devolver(p.id).subscribe({
+  abrirDevolucion(p: Prestamo): void {
+    this.prestamoParaDevolver = p;
+    this.devolucionForm.reset({fechaDevolucion: this.fechaActual(), horaDevolucion: this.horaActual(), incidenciaDevolucion: ''});
+    this.huboIncidencia = false;
+    this.errorDevolucion = '';
+    this.ok = '';
+    this.devolucionModal = true;
+  }
+  cerrarDevolucion(): void {
+    this.devolucionModal = false;
+    this.prestamoParaDevolver = null;
+  }
+  cambiarIncidencia(hubo: boolean): void {
+    this.huboIncidencia = hubo;
+    if (!hubo) this.devolucionForm.controls.incidenciaDevolucion.setValue('');
+  }
+  registrarDevolucion(): void {
+    const prestamo = this.prestamoParaDevolver;
+    if (!prestamo) return;
+    if (this.devolucionForm.invalid) {
+      this.devolucionForm.markAllAsTouched();
+      this.errorDevolucion = 'Completa la fecha y hora de devolución.';
+      return;
+    }
+    const datos = this.devolucionForm.getRawValue();
+    if (datos.fechaDevolucion < prestamo.fechaPrestamo || datos.fechaDevolucion > this.hoy) {
+      this.errorDevolucion = 'La fecha debe estar entre el día del préstamo y hoy.';
+      return;
+    }
+    if (datos.fechaDevolucion === this.hoy && datos.horaDevolucion > this.horaActual()) {
+      this.errorDevolucion = 'La hora de devolución no puede ser futura.';
+      return;
+    }
+    if (this.huboIncidencia && !datos.incidenciaDevolucion.trim()) {
+      this.errorDevolucion = 'Describe brevemente la incidencia para registrarla.';
+      return;
+    }
+    this.errorDevolucion = '';
+    this.api.devolver(prestamo.id, {
+      fechaDevolucion: datos.fechaDevolucion,
+      horaDevolucion: datos.horaDevolucion,
+      incidenciaDevolucion: this.huboIncidencia ? datos.incidenciaDevolucion.trim() : undefined,
+    }).subscribe({
       next: () => {
-        this.ok = 'Devolución registrada.';
+        this.cerrarDevolucion();
+        this.ok = 'Devolución registrada con fecha, hora e incidencia.';
         this.cdr.markForCheck();
         this.cargar();
       },
       error: (e) => {
-        this.error = e.error?.detail || 'No se pudo registrar la devolución.';
+        this.errorDevolucion = e.error?.detail || 'No se pudo registrar la devolución.';
         this.cdr.markForCheck();
       },
     });

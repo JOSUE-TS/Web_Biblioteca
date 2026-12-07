@@ -37,4 +37,10 @@ public class ReservaControlador {
     }
     @PutMapping("/{id}/estado")
     public Reserva cambiarEstado(@PathVariable Long id, @Valid @RequestBody CambioEstado dato) { return servicio.cambiarEstado(id, dato.estado()); }
+    @PutMapping("/{id}/cancelar")
+    public Reserva cancelar(@PathVariable Long id, Principal principal) {
+        var usuario = usuarios.findByEmailAndActivoTrue(principal.getName()).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        return servicio.cancelarPorUsuario(id, usuario.getId());
+    }
 }

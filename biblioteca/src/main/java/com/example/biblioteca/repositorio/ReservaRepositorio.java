@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface ReservaRepositorio extends JpaRepository<Reserva, Long> {
     boolean existsByLibro_Id(Long libroId);
     boolean existsByUsuario_Id(Long usuarioId);
+    boolean existsByUsuario_IdAndEstado(Long usuarioId, Reserva.Estado estado);
     boolean existsByLibro_IdAndUsuario_IdAndEstado(Long libroId, Long usuarioId, Reserva.Estado estado);
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select r from Reserva r where r.id = :id")

@@ -35,7 +35,7 @@
             <th>Estado</th>
           </tr>
         </thead>
-        <tbody>@for (p of actividad(); track p.id) {<tr>
+        <tbody>@for (p of paginar(actividad()); track p.id) {<tr>
             <td>{{p.titulo}}</td>
             <td>{{p.usuario}}<small>{{p.email}}</small></td>
             <td>{{p.fechaPrestamo}}</td>
@@ -49,6 +49,8 @@
           </tr>}</tbody>
       </table>
     </div>
+    <app-paginacion [total]="actividad().length" [pagina]="paginaSegura(actividad().length)" [tamano]="tamanoPagina"
+      (paginaChange)="paginaActual = $event" (tamanoChange)="cambiarTamanoPagina($event)"></app-paginacion>
   </div>
   }
   @if (modulo === 'multas-pagos') {
@@ -71,7 +73,7 @@
             <th>Acción</th>
           </tr>
         </thead>
-        <tbody>@for (m of multas(); track m.id) {<tr>
+        <tbody>@for (m of paginar(multas()); track m.id) {<tr>
             <td>#{{m.prestamo.id}} · {{m.prestamo.libro.titulo}}</td>
             <td>{{m.prestamo.usuario.nombre}} {{m.prestamo.usuario.apellido}}</td>
             <td>{{m.fechaEmision}}</td>
@@ -85,6 +87,8 @@
           </tr>}</tbody>
       </table>
     </div>
+    <app-paginacion [total]="multas().length" [pagina]="paginaSegura(multas().length)" [tamano]="tamanoPagina"
+      (paginaChange)="paginaActual = $event" (tamanoChange)="cambiarTamanoPagina($event)"></app-paginacion>
   </div>
   }
   @if (modulo === 'reservas') {
@@ -97,15 +101,15 @@
       </div><span class="count">{{reservasFiltradas.length}} de {{reservas().length}} reservas</span>
     </div>
     <div class="admin-filters" aria-label="Filtros de reservas"><label>Mes<select [ngModel]="filtroReservaMes()"
-          (ngModelChange)="filtroReservaMes.set($event)">
+          (ngModelChange)="cambiarFiltroReservaMes($event)">
           <option value="">Todos los meses</option>@for (mes of meses; track mes.valor) {<option [value]="mes.valor">
             {{mes.nombre}}</option>}
         </select></label><label>Año<select [ngModel]="filtroReservaAnio()"
-          (ngModelChange)="filtroReservaAnio.set($event)">
+          (ngModelChange)="cambiarFiltroReservaAnio($event)">
           <option value="">Todos los años</option>@for (anio of aniosReserva; track anio) {<option [value]="anio">
             {{anio}}</option>}
         </select></label><label>Estado<select [ngModel]="filtroReservaEstado()"
-          (ngModelChange)="filtroReservaEstado.set($event)">
+          (ngModelChange)="cambiarFiltroReservaEstado($event)">
           <option value="">Todos los estados</option>
           <option value="PENDIENTE">Pendiente</option>
           <option value="ATENDIDA">Atendida</option>
@@ -123,7 +127,7 @@
             <th>Acciones</th>
           </tr>
         </thead>
-        <tbody>@for (r of reservasFiltradas; track r.id) {<tr>
+        <tbody>@for (r of paginar(reservasFiltradas); track r.id) {<tr>
             <td>{{r.libro.titulo}}<small>{{ r.libro.autor }}{{ r.libro.coautores?.length ? ', ' +
                 r.libro.coautores?.join(', ') : '' }}</small></td>
             <td>{{r.usuario.nombre}} {{r.usuario.apellido}}<small>{{r.usuario.codigo}}</small></td>
@@ -141,6 +145,8 @@
           </tr>}</tbody>
       </table>
     </div>
+    <app-paginacion [total]="reservasFiltradas.length" [pagina]="paginaSegura(reservasFiltradas.length)" [tamano]="tamanoPagina"
+      (paginaChange)="paginaActual = $event" (tamanoChange)="cambiarTamanoPagina($event)"></app-paginacion>
   </div>
   }
   @if (modulo === 'mis-reservas') {
@@ -159,9 +165,10 @@
             <th>Solicitada</th>
             <th>Fecha deseada</th>
             <th>Estado</th>
+            <th>Acciones</th>
           </tr>
         </thead>
-        <tbody>@for (r of reservas(); track r.id) {<tr>
+        <tbody>@for (r of paginar(reservas()); track r.id) {<tr>
             <td>{{r.libro.titulo}}<small>{{ r.libro.autor }}{{ r.libro.coautores?.length ? ', ' +
                 r.libro.coautores?.join(', ') : '' }}</small></td>
             <td>{{r.fechaSolicitud}}</td>
@@ -169,11 +176,14 @@
             <td><span class="pill" [class.pill-warn]="r.estado === 'PENDIENTE'">{{r.estado === 'PENDIENTE' ? 'Pendiente
                 de aprobación' : (r.estado === 'ATENDIDA' ? 'Aceptada · préstamo #' + (r.prestamo?.id || 'registrado') :
                 'Cancelada')}}</span></td>
+            <td>@if (r.estado === 'PENDIENTE') {<button class="text-button muted" (click)="cancelarMiReserva(r)">Cancelar</button>} @else {—}</td>
           </tr>} @empty {<tr>
-            <td colspan="4" class="empty">Aún no has solicitado reservas.</td>
+            <td colspan="5" class="empty">Aún no has solicitado reservas.</td>
           </tr>}</tbody>
       </table>
     </div>
+    <app-paginacion [total]="reservas().length" [pagina]="paginaSegura(reservas().length)" [tamano]="tamanoPagina"
+      (paginaChange)="paginaActual = $event" (tamanoChange)="cambiarTamanoPagina($event)"></app-paginacion>
   </div>
   }
   @if (modulo === 'autores' || modulo === 'editoriales') {
@@ -184,7 +194,7 @@
         <p>{{auth.esAdmin() ? 'Se administran los nombres guardados en los libros existentes.' : 'Consulta los autores
           de la colección de la biblioteca.'}}</p>
       </div><label class="search">Buscar<input type="search" [ngModel]="busqueda()"
-          (ngModelChange)="busqueda.set($event)" placeholder="Buscar…"></label>
+          (ngModelChange)="busqueda.set($event); paginaActual = 1" placeholder="Buscar…"></label>
     </div>
     <div class="table-wrap">
       <table>
@@ -194,7 +204,7 @@
             <th>Libros asociados</th>@if (auth.esAdmin()) {<th>Acciones</th>}
           </tr>
         </thead>
-        <tbody>@for (r of filtrados; track r.nombre) {<tr>
+        <tbody>@for (r of paginar(filtrados); track r.nombre) {<tr>
             <td>@if (auth.esAdmin() && editando() === r.nombre) {<input class="inline-input" [(ngModel)]="nuevoNombre"
                 (keyup.enter)="renombrar(r.nombre)" aria-label="Nuevo nombre">} @else {<a routerLink="/catalogo"
                 [queryParams]="modulo === 'autores' ? {autor: r.nombre} : {editorial: r.nombre}">{{r.nombre}}</a>}</td>
@@ -208,6 +218,8 @@
           </tr>}</tbody>
       </table>
     </div>
+    <app-paginacion [total]="filtrados.length" [pagina]="paginaSegura(filtrados.length)" [tamano]="tamanoPagina"
+      (paginaChange)="paginaActual = $event" (tamanoChange)="cambiarTamanoPagina($event)"></app-paginacion>
   </div>
   }
   @if (modulo === 'usuarios') {
@@ -241,20 +253,71 @@
             <th>Código</th>
             <th>Correo</th>
             <th>Rol</th>
-            <th></th>
+            <th>Acciones</th>
           </tr>
         </thead>
-        <tbody>@for (u of usuarios(); track u.id) {<tr>
-            <td>{{u.nombre}} {{u.apellido}}</td>
-            <td>{{u.codigo}}</td>
-            <td>{{u.email}}</td>
-            <td><span class="pill">{{u.rol}}</span></td>
-            <td><button class="text-button muted" (click)="borrarUsuario(u)">Eliminar</button></td>
+        <tbody>@for (u of paginar(usuarios()); track u.id) {<tr>
+            @if (editandoUsuario() === u.id) {
+              <td><div class="user-inline-editor"><input class="inline-input" aria-label="Nombre" [(ngModel)]="edicionUsuario.nombre"><input class="inline-input" aria-label="Apellido" [(ngModel)]="edicionUsuario.apellido"></div></td>
+              <td>{{u.codigo}}</td>
+              <td><input class="inline-input" type="email" aria-label="Correo" [(ngModel)]="edicionUsuario.email"></td>
+              <td><div class="user-inline-editor"><select class="inline-input" aria-label="Rol" [(ngModel)]="edicionUsuario.rol"><option value="LECTOR">Lector</option><option value="ADMIN">Administrador</option></select><input class="inline-input" type="password" aria-label="Nueva contraseña opcional" placeholder="Nueva contraseña (opcional)" [(ngModel)]="edicionUsuario.clave"></div></td>
+              <td class="actions"><button class="text-button" (click)="guardarEdicionUsuario(u)">Guardar</button><button class="text-button muted" (click)="cancelarEdicionUsuario()">Cancelar</button></td>
+            } @else {
+              <td>{{u.nombre}} {{u.apellido}}</td>
+              <td>{{u.codigo}}</td>
+              <td>{{u.email}}</td>
+              <td><span class="pill">{{u.rol}}</span></td>
+              <td class="actions"><button class="text-button" (click)="verHistorialUsuario(u)">Historial</button><button class="text-button" (click)="editarUsuario(u)">Editar</button><button class="text-button muted" (click)="borrarUsuario(u)" [disabled]="u.email.toLocaleLowerCase() === auth.email()?.toLocaleLowerCase()" [title]="u.email.toLocaleLowerCase() === auth.email()?.toLocaleLowerCase() ? 'No puedes desactivar tu propia cuenta' : 'Desactivar cuenta'">Desactivar</button></td>
+            }
           </tr>} @empty {<tr>
             <td colspan="5" class="empty">No hay usuarios registrados.</td>
           </tr>}</tbody>
       </table>
     </div>
+    <app-paginacion [total]="usuarios().length" [pagina]="paginaSegura(usuarios().length)" [tamano]="tamanoPagina"
+      (paginaChange)="paginaActual = $event" (tamanoChange)="cambiarTamanoPagina($event)"></app-paginacion>
   </div>
   }
 </section>
+@if (usuarioHistorial(); as cliente) {
+  <div class="history-backdrop" role="presentation" (click)="cerrarHistorialUsuario()">
+    <section class="history-modal" role="dialog" aria-modal="true" aria-labelledby="history-title"
+      (click)="$event.stopPropagation()" (keydown)="manejarTeclaHistorial($event)">
+      <header class="history-header">
+        <div><span class="eyebrow">ACTIVIDAD DEL LECTOR</span><h2 id="history-title">Historial de {{cliente.nombre}} {{cliente.apellido}}</h2>
+          <p>{{cliente.codigo}} · {{cliente.email}}</p></div>
+        <button class="history-close" type="button" aria-label="Cerrar historial" (click)="cerrarHistorialUsuario()">×</button>
+      </header>
+      <div class="history-summary">
+        <span><strong>{{historialPrestamos().length}}</strong> préstamos</span>
+        <span><strong>{{cantidadPrestamosActivosHistorial}}</strong> activos</span>
+        <span><strong>{{historialReservas().length}}</strong> reservas</span>
+        <span><strong>{{cantidadReservasPendientesHistorial}}</strong> pendientes</span>
+      </div>
+      <div class="history-content">
+        @if (historialCargando()) {<p class="history-state">Cargando historial…</p>}
+        @else if (historialError()) {<p class="history-state history-error" role="alert">{{historialError()}}</p>}
+        @else {
+          <section class="history-section"><div class="history-section-heading"><h3>Préstamos</h3><span>{{historialPrestamos().length}} registros</span></div>
+            <div class="table-wrap"><table><thead><tr><th>Libro</th><th>Préstamo</th><th>Vence</th><th>Devolución</th><th>Estado</th></tr></thead>
+              <tbody>@for (p of paginar(historialPrestamos(), paginaHistorialPrestamos); track p.id) {<tr><td>{{p.libro.titulo}}<small>{{p.libro.autor}}</small></td><td>{{p.fechaPrestamo}}</td><td>{{p.fechaEstimada}}</td><td>{{p.fechaDevolucion || '—'}}@if (p.horaDevolucion) {<small>{{p.horaDevolucion.slice(0, 5)}}</small>}@if (p.incidenciaDevolucion) {<small>{{p.incidenciaDevolucion}}</small>}</td>
+                <td><span class="pill" [class.pill-warn]="!p.fechaDevolucion && p.fechaEstimada < hoy()">{{p.fechaDevolucion ? 'Devuelto' : (p.fechaEstimada < hoy() ? 'Vencido' : 'Activo')}}</span></td></tr>}
+                @empty {<tr><td colspan="5" class="empty">Este usuario aún no tiene préstamos.</td></tr>}</tbody></table></div>
+            <app-paginacion [total]="historialPrestamos().length" [pagina]="paginaSegura(historialPrestamos().length, paginaHistorialPrestamos)" [tamano]="tamanoPagina"
+              (paginaChange)="paginaHistorialPrestamos = $event" (tamanoChange)="cambiarTamanoPagina($event)"></app-paginacion>
+          </section>
+          <section class="history-section"><div class="history-section-heading"><h3>Reservas</h3><span>{{historialReservas().length}} registros</span></div>
+            <div class="table-wrap"><table><thead><tr><th>Libro</th><th>Solicitada</th><th>Fecha deseada</th><th>Estado</th><th>Préstamo</th></tr></thead>
+              <tbody>@for (r of paginar(historialReservas(), paginaHistorialReservas); track r.id) {<tr><td>{{r.libro.titulo}}<small>{{r.libro.autor}}</small></td><td>{{r.fechaSolicitud}}</td><td>{{r.fechaPrestamo || '—'}}</td>
+                <td><span class="pill" [class.pill-warn]="r.estado === 'PENDIENTE'">{{r.estado === 'PENDIENTE' ? 'Pendiente' : (r.estado === 'ATENDIDA' ? 'Atendida' : 'Cancelada')}}</span></td><td>{{r.prestamo?.id ? '#' + r.prestamo?.id : '—'}}</td></tr>}
+                @empty {<tr><td colspan="5" class="empty">Este usuario aún no tiene reservas.</td></tr>}</tbody></table></div>
+            <app-paginacion [total]="historialReservas().length" [pagina]="paginaSegura(historialReservas().length, paginaHistorialReservas)" [tamano]="tamanoPagina"
+              (paginaChange)="paginaHistorialReservas = $event" (tamanoChange)="cambiarTamanoPagina($event)"></app-paginacion>
+          </section>
+        }
+      </div>
+      <footer class="history-footer"><button class="button" type="button" (click)="cerrarHistorialUsuario()">Cerrar</button></footer>
+    </section>
+  </div>
+}

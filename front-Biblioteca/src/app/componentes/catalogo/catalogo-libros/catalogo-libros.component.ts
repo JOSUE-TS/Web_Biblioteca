@@ -1,12 +1,14 @@
 import { ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { PaginacionComponent } from '../../paginacion/paginacion.component';
 import { ApiService } from '../../../servicios/api.service';
 import { AuthService } from '../../../servicios/auth.service';
+import { ConfirmacionService } from '../../../servicios/confirmacion.service';
 import { Categoria, Libro } from '../../../modelos/modelos';
 
 @Component({
   selector: 'app-catalogo-libros',
-  imports: [RouterLink],
+  imports: [RouterLink, PaginacionComponent],
   templateUrl: './catalogo-libros.component.html',
   styleUrl: './catalogo-libros.component.scss',
 })
@@ -16,6 +18,7 @@ export class CatalogoLibrosComponent implements OnInit {
   editorialFiltro = '';
   errorReserva = '';
   private api = inject(ApiService);
+  private readonly confirmacion = inject(ConfirmacionService);
   private readonly cdr = inject(ChangeDetectorRef);
   readonly auth = inject(AuthService);
   libros: Libro[] = [];
@@ -30,6 +33,10 @@ export class CatalogoLibrosComponent implements OnInit {
   seleccionado: Libro | null = null;
   fechaPrestamo = this.fechaMasDias(0);
   reservaSolicitando = false;
+  paginaActual = 1;
+  tamanoPagina = 10;
+  get paginaSegura(): number { return Math.min(this.paginaActual, Math.max(1, Math.ceil(this.filtrados.length / this.tamanoPagina))); }
+  get librosPagina(): Libro[] { return this.filtrados.slice((this.paginaSegura - 1) * this.tamanoPagina, this.paginaSegura * this.tamanoPagina); }
   get disponibles(): number { return this.libros.reduce((s, l) => s + (l.ejemplaresDisponibles ?? 0), 0); }
   get ocupados(): number { return this.libros.reduce((s, l) => s + (l.ejemplaresTotales ?? 1) - (l.ejemplaresDisponibles ?? 0), 0); }
   get fechaEstimadaAutomatica(): string { return this.fechaDesdeInicioMasDias(this.fechaPrestamo, 15); }
@@ -65,6 +72,7 @@ export class CatalogoLibrosComponent implements OnInit {
     });
   }
   filtrar(): void {
+    this.paginaActual = 1;
     const q = this.busqueda.trim().toLocaleLowerCase();
     this.filtrados = this.libros.filter(
       (l) =>
@@ -78,8 +86,9 @@ export class CatalogoLibrosComponent implements OnInit {
           `${l.titulo} ${[l.autor, ...(l.coautores ?? [])].join(' ')} ${l.categoria?.nombre ?? ''}`.toLocaleLowerCase().includes(q)),
     );
   }
-  borrar(libro: Libro): void {
-    if (!confirm(`¿Eliminar “${libro.titulo}”?`)) return;
+  cambiarTamanoPagina(tamano: number): void { this.tamanoPagina = tamano; this.paginaActual = 1; }
+  async borrar(libro: Libro): Promise<void> {
+    if (!await this.confirmacion.confirmar(`¿Eliminar “${libro.titulo}”?`, 'Eliminar libro', 'Sí, eliminar')) return;
     this.api.borrarLibro(libro.id).subscribe({
       next: () => {
         this.mensaje = 'Libro eliminado.';
@@ -118,11 +127,11 @@ export class CatalogoLibrosComponent implements OnInit {
     return new Date(Date.UTC(year, month - 1, day + dias)).toISOString().slice(0, 10);
   }
 
-  solicitarReserva(): void {
+  async solicitarReserva(): Promise<void> {
     if (!this.seleccionado || this.reservaSolicitando) return;
     if (!this.fechaPrestamo) { this.errorReserva = 'Selecciona la fecha en que deseas el préstamo.'; return; }
     this.errorReserva = '';
-    if (!window.confirm(`¿Enviar solicitud de reserva para “${this.seleccionado.titulo}” con fecha de préstamo ${this.fechaPrestamo}? El administrador debe aceptarla; la devolución será el ${this.fechaEstimadaAutomatica}.`)) return;
+    if (!await this.confirmacion.confirmar(`¿Enviar solicitud de reserva para “${this.seleccionado.titulo}” con fecha de préstamo ${this.fechaPrestamo}? El administrador debe aceptarla; la devolución será el ${this.fechaEstimadaAutomatica}.`, 'Enviar reserva', 'Sí, solicitar')) return;
     this.reservaSolicitando = true;
     this.api.solicitarReserva(this.seleccionado.id, this.fechaPrestamo).subscribe({
       next: () => { this.mensaje = `Solicitud de reserva de “${this.seleccionado?.titulo}” enviada al administrador.`; this.seleccionado = null; this.reservaSolicitando = false; this.cdr.markForCheck(); },

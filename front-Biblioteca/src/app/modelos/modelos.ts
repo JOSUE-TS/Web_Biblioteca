@@ -32,6 +32,8 @@ export interface Prestamo {
   fechaPrestamo: string;
   fechaEstimada: string;
   fechaDevolucion?: string | null;
+  horaDevolucion?: string | null;
+  incidenciaDevolucion?: string | null;
   observacion?: string;
 }
 export interface Multa {

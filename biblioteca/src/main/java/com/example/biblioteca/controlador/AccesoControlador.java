@@ -7,6 +7,7 @@ import com.example.biblioteca.servicio.UsuarioServicio;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Email;
+import java.security.Principal;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -38,6 +39,7 @@ public class AccesoControlador {
     public record DatosAcceso(@NotBlank String email, @NotBlank String clave) { }
     public record DatosRegistro(@NotBlank String nombre, @NotBlank String apellido,
                                 @Email @NotBlank String email, @NotBlank String clave) { }
+    public record PerfilActual(String nombre, String apellido) { }
 
     @PostMapping("/login")
     public Map<String, String> ingresar(@Valid @RequestBody DatosAcceso datos) {
@@ -50,14 +52,23 @@ public class AccesoControlador {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciales incorrectas");
         }
 
-        Usuario usuario = usuarios.findByEmail(autenticacion.getName())
+        Usuario usuario = usuarios.findByEmailAndActivoTrue(autenticacion.getName())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED, "Credenciales incorrectas"));
 
         return Map.of(
                 "token", jwt.generar(usuario.getEmail()),
-                "rol", usuario.getRol().name()
+                "rol", usuario.getRol().name(),
+                "nombre", usuario.getNombre(),
+                "apellido", usuario.getApellido()
         );
+    }
+
+    @GetMapping("/yo")
+    public PerfilActual perfil(Principal principal) {
+        Usuario usuario = usuarios.findByEmailAndActivoTrue(principal.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        return new PerfilActual(usuario.getNombre(), usuario.getApellido());
     }
 
     @PostMapping("/registro")

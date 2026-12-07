@@ -200,6 +200,18 @@ td small {
     color: #9b4234
 }
 
+.return-dialog { width: min(100%, 540px); max-height: 90vh; overflow-y: auto; }
+.return-eyebrow { color: #76846f; font-size: 9px; font-weight: 700; letter-spacing: .15em; }
+.return-dialog h2 { margin-top: 8px; }
+.return-book { margin: 0 0 18px; color: #354137; font-size: 13px; font-weight: 650; }
+.return-book small { color: #81877f; font-size: 11px; font-weight: 400; }
+.return-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.dialog .incident-toggle { display: flex; align-items: center; gap: 9px; padding: 10px 12px; background: #f7f7f3; border: 1px solid #e7e8e0; font-weight: 500; }
+.dialog .incident-toggle input { width: 16px; height: 16px; margin: 0; accent-color: #2d4337; }
+.return-error { margin: 0; padding: 10px 12px; background: #fff0ed; color: #9b4234; font-size: 11px; }
+.return-cell { min-width: 190px; }
+.incident-note { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #9b4234 !important; }
+
 .backdrop {
     position: fixed;
     inset: 0;
@@ -320,4 +332,7 @@ td small {
     .loan-stats strong {
         font-size: 18px
     }
+
+    .return-fields { grid-template-columns: 1fr; }
+    .return-dialog { padding: 24px 20px; }
 }

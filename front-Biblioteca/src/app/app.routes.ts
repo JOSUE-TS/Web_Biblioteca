@@ -7,6 +7,7 @@ import { GestionPrestamosComponent } from './componentes/prestamos/gestion-prest
 import { RegistroComponent } from './componentes/autenticacion/registro/registro.component';
 import { GestionCategoriasComponent } from './componentes/categorias/gestion-categorias/gestion-categorias.component';
 import { MisPrestamosComponent } from './componentes/prestamos/mis-prestamos/mis-prestamos.component';
+import { MisMultasComponent } from './componentes/prestamos/mis-multas/mis-multas.component';
 import { AdministracionComponent } from './componentes/administracion/administracion.component';
 
 export const routes: Routes = [
@@ -14,6 +15,7 @@ export const routes: Routes = [
   { path: 'registro', component: RegistroComponent },
   { path: 'catalogo', component: CatalogoLibrosComponent, canActivate: [guardSesion] },
   { path: 'mis-prestamos', component: MisPrestamosComponent, canActivate: [guardSesion] },
+  { path: 'mis-multas', component: MisMultasComponent, canActivate: [guardSesion] },
   {
     path: 'libros/nuevo',
     component: FormularioLibroComponent,

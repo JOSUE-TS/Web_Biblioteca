@@ -58,7 +58,7 @@
       @if (cargando) {
         <p class="category-empty">Cargando categorías…</p>
       } @else if (categorias.length) {
-        @for (categoria of categorias; track categoria.id) {
+        @for (categoria of categoriasPagina; track categoria.id) {
           <article class="category-row">
             <div>
               <h3><a routerLink="/catalogo" [queryParams]="{categoria: categoria.id}">{{ categoria.nombre }}</a></h3>
@@ -70,6 +70,8 @@
             </div>}
           </article>
         }
+        <app-paginacion [total]="categorias.length" [pagina]="paginaSegura" [tamano]="tamanoPagina"
+          (paginaChange)="paginaActual = $event" (tamanoChange)="cambiarTamanoPagina($event)"></app-paginacion>
       } @else {
         <p class="category-empty">
           {{ auth.esAdmin() ? 'Aún no hay categorías. Crea la primera para clasificar los libros.' : 'Todavía no hay categorías registradas.' }}

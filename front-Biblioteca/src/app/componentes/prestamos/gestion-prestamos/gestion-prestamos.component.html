@@ -24,9 +24,9 @@
     <div class="error" role="alert">{{ error }}</div>
   }
   <div class="loan-filters" aria-label="Filtros de préstamos">
-    <label>Mes<select [(ngModel)]="filtroMes"><option value="">Todos los meses</option>@for (mes of meses; track mes.valor) {<option [value]="mes.valor">{{mes.nombre}}</option>}</select></label>
-    <label>Año<select [(ngModel)]="filtroAnio"><option value="">Todos los años</option>@for (anio of aniosPrestamo; track anio) {<option [value]="anio">{{anio}}</option>}</select></label>
-    <label>Estado<select [(ngModel)]="filtroEstado"><option value="">Todos los estados</option><option value="ACTIVO">Activo</option><option value="VENCIDO">Vencido</option><option value="DEVUELTO">Devuelto</option></select></label>
+    <label>Mes<select [ngModel]="filtroMes" (ngModelChange)="filtroMes = $event; paginaActual = 1"><option value="">Todos los meses</option>@for (mes of meses; track mes.valor) {<option [value]="mes.valor">{{mes.nombre}}</option>}</select></label>
+    <label>Año<select [ngModel]="filtroAnio" (ngModelChange)="filtroAnio = $event; paginaActual = 1"><option value="">Todos los años</option>@for (anio of aniosPrestamo; track anio) {<option [value]="anio">{{anio}}</option>}</select></label>
+    <label>Estado<select [ngModel]="filtroEstado" (ngModelChange)="filtroEstado = $event; paginaActual = 1"><option value="">Todos los estados</option><option value="ACTIVO">Activo</option><option value="VENCIDO">Vencido</option><option value="DEVUELTO">Devuelto</option></select></label>
     <span class="filter-count">{{prestamosFiltrados.length}} de {{prestamos.length}} préstamos</span>
   </div>
   <div class="table-wrap">
@@ -38,11 +38,11 @@
           <th>FECHA DE PRÉSTAMO</th>
           <th>FECHA ESTIMADA</th>
           <th>ESTADO</th>
-          <th></th>
+          <th>DEVOLUCIÓN / ACCIÓN</th>
         </tr>
       </thead>
       <tbody>
-        @for (p of prestamosFiltrados; track p.id) {
+        @for (p of prestamosPagina; track p.id) {
           <tr>
             <td>
               <strong>{{ p.libro.titulo }}</strong
@@ -59,9 +59,13 @@
                 estadoPrestamo(p) === 'DEVUELTO' ? 'Devuelto' : (estadoPrestamo(p) === 'VENCIDO' ? 'Vencido' : 'Activo')
               }}</span>
             </td>
-            <td>
-              @if (!p.fechaDevolucion) {
-                <button class="return" (click)="devolver(p)">Devolver</button>
+            <td class="return-cell">
+              @if (p.fechaDevolucion) {
+                <strong>{{p.fechaDevolucion}}</strong>
+                @if (p.horaDevolucion) {<small>{{p.horaDevolucion.slice(0, 5)}}</small>}
+                @if (p.incidenciaDevolucion) {<small class="incident-note" [title]="p.incidenciaDevolucion">Incidencia: {{p.incidenciaDevolucion}}</small>}
+              } @else {
+                <button class="return" (click)="abrirDevolucion(p)">Registrar devolución</button>
               }
             </td>
           </tr>
@@ -78,6 +82,8 @@
       <div class="loading">Cargando préstamos…</div>
     }
   </div>
+  <app-paginacion [total]="prestamosFiltrados.length" [pagina]="paginaSegura" [tamano]="tamanoPagina"
+    (paginaChange)="paginaActual = $event" (tamanoChange)="cambiarTamanoPagina($event)"></app-paginacion>
 </section>
 @if (modal) {
   <div class="backdrop" (click)="modal = false">
@@ -125,4 +131,28 @@
       </form>
     </section>
   </div>
+}
+@if (devolucionModal) {
+  @if (prestamoParaDevolver; as prestamo) {
+    <div class="backdrop return-backdrop" (click)="cerrarDevolucion()">
+      <section class="dialog return-dialog" role="dialog" aria-modal="true" aria-labelledby="return-title" (click)="$event.stopPropagation()">
+        <button class="close" type="button" (click)="cerrarDevolucion()" aria-label="Cerrar">×</button>
+        <span class="return-eyebrow">CIERRE DE PRÉSTAMO</span>
+        <h2 id="return-title">Registrar devolución</h2>
+        <p class="return-book">{{prestamo.libro.titulo}} <small>· {{prestamo.usuario.nombre}} {{prestamo.usuario.apellido}}</small></p>
+        <form [formGroup]="devolucionForm" (ngSubmit)="registrarDevolucion()">
+          <div class="return-fields">
+            <label>Fecha de devolución<input type="date" formControlName="fechaDevolucion" [min]="prestamo.fechaPrestamo" [max]="hoy"></label>
+            <label>Hora de devolución<input type="time" formControlName="horaDevolucion" [max]="horaMaximaDevolucion"></label>
+          </div>
+          <label class="incident-toggle"><input type="checkbox" [checked]="huboIncidencia" (change)="cambiarIncidencia($any($event.target).checked)">¿Hubo alguna incidencia?</label>
+          @if (huboIncidencia) {
+            <label>Describe la incidencia<textarea rows="3" maxlength="500" formControlName="incidenciaDevolucion" placeholder="Ej. libro devuelto con páginas dañadas"></textarea></label>
+          }
+          @if (errorDevolucion) {<p class="return-error" role="alert">{{errorDevolucion}}</p>}
+          <div class="dialog-actions"><button type="button" class="cancel" (click)="cerrarDevolucion()">Cancelar</button><button class="new" type="submit">Guardar devolución</button></div>
+        </form>
+      </section>
+    </div>
+  }
 }

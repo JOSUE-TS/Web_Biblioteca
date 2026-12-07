@@ -2,6 +2,7 @@ package com.example.biblioteca.modelo;
 
 import jakarta.persistence.*;
 import java.time.LocalDate;
+import java.time.LocalTime;
 
 @Entity
 public class Prestamo {
@@ -17,6 +18,9 @@ public class Prestamo {
     @Column(nullable = false)
     private LocalDate fechaEstimada;
     private LocalDate fechaDevolucion;
+    private LocalTime horaDevolucion;
+    @Column(length = 500)
+    private String incidenciaDevolucion;
     private String observacion;
 
     public Long getId() { return id; }
@@ -31,6 +35,10 @@ public class Prestamo {
     public void setFechaEstimada(LocalDate fechaEstimada) { this.fechaEstimada = fechaEstimada; }
     public LocalDate getFechaDevolucion() { return fechaDevolucion; }
     public void setFechaDevolucion(LocalDate fechaDevolucion) { this.fechaDevolucion = fechaDevolucion; }
+    public LocalTime getHoraDevolucion() { return horaDevolucion; }
+    public void setHoraDevolucion(LocalTime horaDevolucion) { this.horaDevolucion = horaDevolucion; }
+    public String getIncidenciaDevolucion() { return incidenciaDevolucion; }
+    public void setIncidenciaDevolucion(String incidenciaDevolucion) { this.incidenciaDevolucion = incidenciaDevolucion; }
     public String getObservacion() { return observacion; }
     public void setObservacion(String observacion) { this.observacion = observacion; }
 }

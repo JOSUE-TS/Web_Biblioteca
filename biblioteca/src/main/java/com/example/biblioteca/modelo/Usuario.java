@@ -29,6 +29,8 @@ public class Usuario {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Rol rol = Rol.LECTOR;
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private boolean activo = true;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -44,4 +46,6 @@ public class Usuario {
     public void setClave(String clave) { this.clave = clave; }
     public Rol getRol() { return rol; }
     public void setRol(Rol rol) { this.rol = rol; }
+    public boolean isActivo() { return activo; }
+    public void setActivo(boolean activo) { this.activo = activo; }
 }

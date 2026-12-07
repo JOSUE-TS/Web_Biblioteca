@@ -5,7 +5,9 @@ import com.example.biblioteca.servicio.PrestamoServicio;
 import com.example.biblioteca.repositorio.UsuarioRepositorio;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.security.Principal;
 import org.springframework.http.HttpStatus;
@@ -25,6 +27,8 @@ public class PrestamoControlador {
     public record NuevoPrestamo(@NotNull Long libroId, @NotNull Long usuarioId,
                                 @NotNull LocalDate fechaPrestamo, String observacion) { }
     public record CambioPrestamo(@NotNull LocalDate fechaEstimada, String observacion) { }
+    public record DatosDevolucion(@NotNull LocalDate fechaDevolucion, @NotNull LocalTime horaDevolucion,
+                                  @Size(max = 500) String incidenciaDevolucion) { }
     @GetMapping("/mios")
     public List<Prestamo> misPrestamos(Principal principal) {
         var usuario = usuarios.findByEmail(principal.getName()).orElseThrow(() ->
@@ -47,7 +51,9 @@ public class PrestamoControlador {
         return servicio.actualizar(id, dato.fechaEstimada(), dato.observacion());
     }
     @PutMapping("/{id}/devolver")
-    public Prestamo devolver(@PathVariable Long id) { return servicio.devolver(id); }
+    public Prestamo devolver(@PathVariable Long id, @Valid @RequestBody DatosDevolucion datos) {
+        return servicio.devolver(id, datos.fechaDevolucion(), datos.horaDevolucion(), datos.incidenciaDevolucion());
+    }
     @DeleteMapping("/{id}")
     public void eliminar(@PathVariable Long id) { servicio.eliminar(id); }
 }

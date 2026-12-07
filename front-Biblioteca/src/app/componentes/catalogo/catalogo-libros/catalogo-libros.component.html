@@ -81,7 +81,7 @@
     <div class="empty loading-state" aria-live="polite">Consultando la colección…</div>
   } @else if (filtrados.length) {
     <div class="book-grid">
-      @for (libro of filtrados; track libro.id) {
+      @for (libro of librosPagina; track libro.id) {
         <article class="book-card">
           <div
             class="book-cover"
@@ -125,6 +125,8 @@
         </article>
       }
     </div>
+    <app-paginacion [total]="filtrados.length" [pagina]="paginaSegura" [tamano]="tamanoPagina"
+      (paginaChange)="paginaActual = $event" (tamanoChange)="cambiarTamanoPagina($event)"></app-paginacion>
   } @else if (!libros.length) {
     <div class="empty empty-collection">
       <div class="empty-cover" aria-hidden="true">

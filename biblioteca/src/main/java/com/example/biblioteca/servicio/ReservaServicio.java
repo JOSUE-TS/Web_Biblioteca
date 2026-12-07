@@ -2,6 +2,7 @@ package com.example.biblioteca.servicio;
 
 import com.example.biblioteca.modelo.Reserva;
 import com.example.biblioteca.repositorio.LibroRepositorio;
+import com.example.biblioteca.repositorio.MultaRepositorio;
 import com.example.biblioteca.repositorio.ReservaRepositorio;
 import com.example.biblioteca.repositorio.UsuarioRepositorio;
 import java.time.LocalDate;
@@ -16,10 +17,12 @@ public class ReservaServicio {
     private final ReservaRepositorio reservas;
     private final LibroRepositorio libros;
     private final UsuarioRepositorio usuarios;
+    private final MultaRepositorio multas;
     private final PrestamoServicio prestamos;
     public ReservaServicio(ReservaRepositorio reservas, LibroRepositorio libros, UsuarioRepositorio usuarios,
-                          PrestamoServicio prestamos) {
-        this.reservas = reservas; this.libros = libros; this.usuarios = usuarios; this.prestamos = prestamos;
+                          MultaRepositorio multas, PrestamoServicio prestamos) {
+        this.reservas = reservas; this.libros = libros; this.usuarios = usuarios;
+        this.multas = multas; this.prestamos = prestamos;
     }
     public List<Reserva> listar() { return reservas.findAll(); }
     public List<Reserva> listarDeUsuario(Long id) { return reservas.findByUsuario_IdOrderByFechaSolicitudDesc(id); }
@@ -31,6 +34,7 @@ public class ReservaServicio {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha solicitada debe estar entre hoy y los próximos 15 días");
         var libro = libros.bloquearPorId(libroId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Libro no encontrado"));
         var usuario = usuarios.findById(usuarioId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        exigirSinMultasPendientes(usuarioId);
         if (reservas.existsByLibro_IdAndUsuario_IdAndEstado(libroId, usuarioId, Reserva.Estado.PENDIENTE))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya tienes una solicitud pendiente para este libro. Consulta su estado en Mis reservas.");
         if (libro.getEjemplaresDisponibles() < 1)
@@ -49,6 +53,7 @@ public class ReservaServicio {
         if (reserva.getEstado() != Reserva.Estado.PENDIENTE)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Solo se pueden actualizar reservas pendientes");
         if (estado == Reserva.Estado.ATENDIDA) {
+            exigirSinMultasPendientes(reserva.getUsuario().getId());
             LocalDate hoy = LocalDate.now();
             LocalDate solicitada = reserva.getFechaPrestamo() == null ? hoy : reserva.getFechaPrestamo();
             LocalDate inicio = solicitada.isBefore(hoy) ? hoy : solicitada;
@@ -58,6 +63,27 @@ public class ReservaServicio {
             reserva.setPrestamo(prestamo);
         }
         reserva.setEstado(estado);
+        return reservas.save(reserva);
+    }
+
+    private void exigirSinMultasPendientes(Long usuarioId) {
+        if (multas.existsByPrestamo_Usuario_IdAndEstado(usuarioId, com.example.biblioteca.modelo.Multa.Estado.PENDIENTE)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "No puedes reservar mientras tengas una multa pendiente. Paga la multa para poder solicitar una reserva.");
+        }
+    }
+
+    @Transactional
+    public Reserva cancelarPorUsuario(Long id, Long usuarioId) {
+        Reserva reserva = reservas.bloquearPorId(id).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Reserva no encontrada"));
+        if (!reserva.getUsuario().getId().equals(usuarioId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo puedes cancelar tus propias reservas");
+        }
+        if (reserva.getEstado() != Reserva.Estado.PENDIENTE) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Solo puedes cancelar reservas pendientes");
+        }
+        reserva.setEstado(Reserva.Estado.CANCELADA);
         return reservas.save(reserva);
     }
 }

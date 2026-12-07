@@ -2,6 +2,7 @@ import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit } from '@angula
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../../servicios/api.service';
+import { ConfirmacionService } from '../../../servicios/confirmacion.service';
 import { Categoria } from '../../../modelos/modelos';
 import { of, switchMap, tap } from 'rxjs';
 
@@ -14,6 +15,7 @@ import { of, switchMap, tap } from 'rxjs';
 export class FormularioLibroComponent implements OnInit, OnDestroy {
   private fb = inject(FormBuilder);
   private api = inject(ApiService);
+  private readonly confirmacion = inject(ConfirmacionService);
   private readonly cdr = inject(ChangeDetectorRef);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -74,7 +76,7 @@ export class FormularioLibroComponent implements OnInit, OnDestroy {
       });
     }
   }
-  guardar(): void {
+  async guardar(): Promise<void> {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -85,7 +87,7 @@ export class FormularioLibroComponent implements OnInit, OnDestroy {
       return;
     }
     const accion = this.id ? 'actualizar' : 'registrar';
-    if (!window.confirm(`¿Confirmas ${accion} este libro en el catálogo?`)) return;
+    if (!await this.confirmacion.confirmar(`¿Confirmas ${accion} este libro en el catálogo?`)) return;
     this.cargando = true;
     const v = this.form.getRawValue();
     const libro = {
@@ -111,7 +113,7 @@ export class FormularioLibroComponent implements OnInit, OnDestroy {
       )
       .subscribe({
         next: () => {
-          window.alert(this.id ? 'Libro actualizado correctamente.' : 'Libro registrado correctamente.');
+          void this.confirmacion.exito(this.id ? 'Libro actualizado correctamente.' : 'Libro registrado correctamente.');
           void this.router.navigateByUrl('/catalogo');
         },
         error: (e) => {

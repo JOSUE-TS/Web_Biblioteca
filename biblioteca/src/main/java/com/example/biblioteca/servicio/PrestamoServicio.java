@@ -7,6 +7,8 @@ import com.example.biblioteca.repositorio.PrestamoRepositorio;
 import com.example.biblioteca.repositorio.ReservaRepositorio;
 import com.example.biblioteca.repositorio.UsuarioRepositorio;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class PrestamoServicio {
     private static final long PLAZO_MAXIMO_DIAS = 15;
+    private static final long MAXIMO_PRESTAMOS_ACTIVOS_POR_LECTOR = 3;
     private final PrestamoRepositorio prestamos;
     private final LibroRepositorio libros;
     private final UsuarioRepositorio usuarios;
@@ -52,8 +55,16 @@ public class PrestamoServicio {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "La fecha del préstamo debe ser entre hoy y los próximos 15 días");
         }
-        var usuario = usuarios.findById(usuarioId).orElseThrow(() ->
+        var usuario = usuarios.findByIdAndActivoTrue(usuarioId).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        if (prestamos.existsByLibro_IdAndUsuario_IdAndFechaDevolucionIsNull(libroId, usuarioId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "El lector ya tiene un préstamo activo de este mismo libro.");
+        }
+        if (prestamos.countByUsuario_IdAndFechaDevolucionIsNull(usuarioId) >= MAXIMO_PRESTAMOS_ACTIVOS_POR_LECTOR) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "No se puede registrar el préstamo: cada lector puede tener hasta 3 préstamos activos. Registra una devolución antes de prestar otro libro.");
+        }
         if (libros.ocupar(libroId) != 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Libro no disponible o inexistente");
         }
@@ -82,12 +93,31 @@ public class PrestamoServicio {
     }
 
     @Transactional
-    public Prestamo devolver(Long id) {
+    public Prestamo devolver(Long id, LocalDate fechaDevolucion, LocalTime horaDevolucion,
+                             String incidenciaDevolucion) {
         Prestamo prestamo = obtener(id);
         if (prestamo.getFechaDevolucion() != null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El libro ya fue devuelto");
         }
-        prestamo.setFechaDevolucion(LocalDate.now());
+        ZoneId zona = ZoneId.of("America/Lima");
+        LocalDate hoy = LocalDate.now(zona);
+        LocalTime horaActual = LocalTime.now(zona).withNano(0);
+        if (fechaDevolucion == null || horaDevolucion == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indica la fecha y hora de devolución");
+        }
+        if (fechaDevolucion.isBefore(prestamo.getFechaPrestamo())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La devolución no puede ser anterior al préstamo");
+        }
+        if (fechaDevolucion.isAfter(hoy) || (fechaDevolucion.equals(hoy) && horaDevolucion.isAfter(horaActual))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha y hora de devolución no pueden estar en el futuro");
+        }
+        String incidencia = incidenciaDevolucion == null ? null : incidenciaDevolucion.trim();
+        if (incidencia != null && incidencia.length() > 500) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La incidencia no debe superar los 500 caracteres");
+        }
+        prestamo.setFechaDevolucion(fechaDevolucion);
+        prestamo.setHoraDevolucion(horaDevolucion.withNano(0));
+        prestamo.setIncidenciaDevolucion(incidencia == null || incidencia.isBlank() ? null : incidencia);
         libros.liberar(prestamo.getLibro().getId());
         multas.emitirSiCorresponde(prestamo, prestamo.getFechaDevolucion());
         return prestamos.save(prestamo);
